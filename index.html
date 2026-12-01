@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SPOTIFY // TRACKER</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Special+Elite&family=Space+Grotesk:wght@400;500;700&display=swap');
+:root{--bg:#11110f;--panel:#1b1b18;--green:#b7ff36;--muted:#929287;--border:#393930}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f1f0e8;font-family:'Space Grotesk',sans-serif}
+header{padding:28px 7%;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:15px}
+.logo{font-family:'Special Elite',monospace;font-size:24px;letter-spacing:2px}.logo span,h1 span{color:var(--green)}
+.status{color:var(--green);font-size:11px;letter-spacing:2px}
+main{max-width:1100px;margin:auto;padding:60px 24px}h1{font-size:clamp(38px,7vw,76px);line-height:.95;margin:0 0 18px;letter-spacing:-4px}
+.subtitle{color:var(--muted);margin-bottom:42px}.section-title{font-size:13px;letter-spacing:2px;color:var(--green);margin:30px 0 15px}
+.add-panel{background:var(--panel);border:1px solid var(--border);padding:18px;display:flex;gap:12px;margin-bottom:42px}
+input{flex:1;min-width:0;background:#10100e;border:1px solid var(--border);padding:15px;color:white;font:inherit;outline:none}
+input:focus{border-color:var(--green)}button{background:var(--green);color:#111;border:0;padding:0 22px;font:700 13px 'Space Grotesk';cursor:pointer}
+button:hover{background:white}button:disabled{opacity:.5;cursor:wait}
+.album{border:1px solid var(--border);background:var(--panel);padding:20px;margin-bottom:15px}
+.album-head{display:flex;gap:18px;align-items:center}.cover{width:112px;height:112px;object-fit:cover;background:#292920;flex-shrink:0}
+.album-info{flex:1;min-width:0}.album-info h2{font-size:22px;margin:0 0 5px}.muted,small{color:var(--muted)}
+.album-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.secondary{background:transparent;color:#ddd;border:1px solid var(--border);padding:9px 12px}
+.remove{background:transparent;color:#aaa;border:1px solid var(--border);padding:9px 12px}
+.progress{height:5px;background:#34342d;margin:18px 0 8px}.progress>div{height:100%;background:var(--green);width:0}
+.track-list{margin-top:15px;border-top:1px solid var(--border)}.track{display:flex;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid #303028;color:#e9e9df}
+.track input{flex:0 0 17px;width:17px;height:17px;accent-color:var(--green);padding:0}
+.track.done span{text-decoration:line-through;color:var(--muted)}
+.empty{border:1px dashed var(--border);color:var(--muted);padding:40px 20px;text-align:center}
+.note{margin-top:35px;padding:16px;border-left:3px solid var(--green);background:#1a1d14;color:#b9b9ac;font-size:13px;line-height:1.6}
+footer{border-top:1px solid var(--border);padding:25px 7%;color:var(--muted);font-size:11px;letter-spacing:1px}
+@media(max-width:600px){.add-panel{flex-direction:column}button{padding:14px}.album-head{align-items:flex-start}.cover{width:82px;height:82px}header{padding:22px}.status{font-size:9px}}
+</style>
+</head>
+<body>
+<header><div class="logo">SPOTIFY<span> //</span> TRACKER</div><div class="status">● PERSONAL ALBUM LOG</div></header>
+<main>
+<h1>TRACK THE<br><span>NOISE.</span></h1>
+<div class="subtitle">Твоя личная статистика альбомов Spotify.</div>
+<div class="section-title">01 / ADD AN ALBUM</div>
+<div class="add-panel">
+<input id="albumUrl" placeholder="Вставь ссылку на альбом Spotify..." aria-label="Ссылка на альбом Spotify">
+<button id="addBtn" onclick="addAlbum()">ADD ALBUM +</button>
+</div>
+<div class="section-title">02 / YOUR ALBUMS</div>
+<div id="albums"><div class="empty">ЗАГРУЗКА...</div></div>
+<div class="note"><b>КАК РАБОТАЕТ ИМПОРТ:</b> название и обложка загружаются из Spotify. Список песен ищется в открытом каталоге Apple Music; если альбом там не найден, его треки можно добавить вручную. Отметки хранятся в этом браузере.</div>
+</main>
+<footer>SPOTIFY TRACKER — MADE FOR MUSIC LOVERS / 2026</footer>
+<script>
+const storageKey='spotifyTrackerAlbums';
+let albums=[];
+try{albums=JSON.parse(localStorage.getItem(storageKey)||'[]')}catch{albums=[]}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function save(){localStorage.setItem(storageKey,JSON.stringify(albums));render()}
+function albumId(url){const m=url.match(/open\.spotify\.com\/album\/([a-zA-Z0-9]+)/);return m?.[1]}
+async function addAlbum(){
+ const input=document.getElementById('albumUrl'),btn=document.getElementById('addBtn'),url=input.value.trim(),id=albumId(url);
+ if(!id){alert('Вставь корректную ссылку на альбом Spotify.');return}
+ if(albums.some(a=>a.id===id)){alert('Этот альбом уже добавлен.');return}
+ btn.disabled=true;btn.textContent='LOADING...';
+ try{
+  const cleanUrl='https://open.spotify.com/album/'+id;
+  const r=await fetch('https://open.spotify.com/oembed?url='+encodeURIComponent(cleanUrl));
+  if(!r.ok)throw new Error('Spotify metadata unavailable');
+  const meta=await r.json();
+  const album={id,url:cleanUrl,title:meta.title||'Spotify album',artist:meta.author_name||'Unknown artist',cover:meta.thumbnail_url||'',tracks:[],added:new Date().toLocaleDateString(),expanded:true,trackSource:'none'};
+  // Search the public iTunes catalogue for the matching album tracks.
+  try{
+   const term=encodeURIComponent(album.artist+' '+album.title);
+   const tr=await fetch('https://itunes.apple.com/search?term='+term+'&entity=song&limit=200');
+   if(tr.ok){
+    const data=await tr.json();
+    const norm=s=>String(s||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+    const matches=(data.results||[]).filter(x=>norm(x.collectionName)===norm(album.title)&&norm(x.artistName)===norm(album.artist));
+    const unique=[...new Map(matches.sort((a,b)=>(a.trackNumber||0)-(b.trackNumber||0)).map(x=>[x.trackId,{id:String(x.trackId),name:x.trackName,done:false}])).values()];
+    if(unique.length){album.tracks=unique;album.trackSource='catalogue'}
+   }
+  }catch(e){console.warn('Track lookup failed',e)}
+  albums.unshift(album);input.value='';save();
+  if(!album.tracks.length)alert('Альбом добавлен! Автоматически найти треклист не удалось — можно добавить песни вручную.');
+ }catch(e){alert('Не удалось загрузить данные Spotify. Проверь ссылку и попробуй ещё раз.')}
+ finally{btn.disabled=false;btn.textContent='ADD ALBUM +'}
+}
+function toggleTrack(albumId,trackId,checked){
+ const a=albums.find(x=>x.id===albumId);if(!a)return;
+ const t=a.tracks.find(x=>x.id===trackId);if(t)t.done=checked;save();
+}
+function toggleAlbum(id){
+ const a=albums.find(x=>x.id===id);if(!a)return;
+ const all=a.tracks.length&&a.tracks.every(t=>t.done);
+ a.tracks.forEach(t=>t.done=!all);save();
+}
+function addManualTrack(id){
+ const a=albums.find(x=>x.id===id);if(!a)return;
+ const input=document.getElementById('manual-'+id),name=input.value.trim();if(!name)return;
+ a.tracks.push({id:'manual-'+Date.now()+'-'+Math.random().toString(36).slice(2),name,done:false});
+ a.trackSource='manual';save();
+}
+function removeAlbum(id){if(confirm('Удалить альбом из трекера?')){albums=albums.filter(a=>a.id!==id);save()}}
+function render(){
+ const box=document.getElementById('albums');
+ if(!albums.length){box.innerHTML='<div class="empty">ПОКА ЗДЕСЬ ПУСТО. ДОБАВЬ СВОЙ ПЕРВЫЙ АЛЬБОМ.</div>';return}
+ box.innerHTML=albums.map(a=>{
+  const done=a.tracks.filter(t=>t.done).length,total=a.tracks.length,pct=total?Math.round(done/total*100):0;
+  return `<article class="album">
+   <div class="album-head">
+    <img class="cover" src="${esc(a.cover)}" alt="Обложка ${esc(a.title)}" onerror="this.style.visibility='hidden'">
+    <div class="album-info"><h2>${esc(a.title)}</h2><div>${esc(a.artist)}</div><small>Добавлен: ${esc(a.added)} · ${done}/${total} треков</small>
+     <div class="album-actions"><a class="album-link" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">OPEN IN SPOTIFY ↗</a>
+     <button class="secondary" onclick="toggleAlbum('${esc(a.id)}')" ${!total?'disabled':''}>${total&&done===total?'UNMARK ALL':'MARK ALL'}</button>
+     <button class="remove" onclick="removeAlbum('${esc(a.id)}')">REMOVE ×</button></div>
+    </div>
+   </div>
+   <div class="progress"><div style="width:${pct}%"></div></div>
+   <small>${pct}% COMPLETED</small>
+   <div class="track-list">${total?a.tracks.map(t=>`<label class="track ${t.done?'done':''}"><input type="checkbox" ${t.done?'checked':''} onchange="toggleTrack('${esc(a.id)}','${esc(t.id)}',this.checked)"><span>${esc(t.name)}</span></label>`).join(''):'<p class="muted">Треклист не найден автоматически. Добавь песни вручную ниже.</p>'}</div>
+   <div class="album-actions"><input id="manual-${esc(a.id)}" placeholder="Название песни..." aria-label="Название песни"><button onclick="addManualTrack('${esc(a.id)}')">ADD TRACK +</button></div>
+  </article>`
+ }).join('');
+}
+document.getElementById('albumUrl').addEventListener('keydown',e=>{if(e.key==='Enter')addAlbum()});
+render();
+</script>
+</body>
+</html>
